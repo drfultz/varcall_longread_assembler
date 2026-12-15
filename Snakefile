@@ -13,7 +13,7 @@ wildcard_constraints:
 #bin the DNA sequence segments into the appropriate multi-fasta for that repeat unit
 checkpoint read_splitter:
     input:
-        config["Feature-calls_file"],
+        config["Feature_calls_file"],
         config["Oriented_fastq_file"],
         "loci_anchors/{contig}_anchors.tsv"
     output:
