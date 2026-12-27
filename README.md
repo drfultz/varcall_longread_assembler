@@ -25,7 +25,7 @@ git clone https://github.com/drfultz/varcall_longread_assembler.git
 cd varcall_longread_assembler
 snakemake -j 1 --use-conda contig_sequence/test-tel_contig.fa
 ```
-Running the above will run a small test assembly, forcing snakemake to set up all the required environments. It will likely take several minutes for `conda` to install all of the dependencies.  It will also take several minutes for the pipeline itself to run.  Upon completion, you should find a single fasta entry in `contig_sequence/test-tel_contig.fa` with a sequence length of 167,946.
+Running the above will run a small test assembly, forcing snakemake to set up all the required environments. It will likely take several minutes for `conda` to install all of the dependencies.  It will also take several minutes for the pipeline itself to run.  Upon completion, you should find a single fasta entry in `contig_sequence/test-tel_contig.fa` (with `Consensus_method: "emboss"` in `config.yaml`, the legacy EMBOSS `cons` reference length is 167,946 bp; the default `"majority"` method may produce a slightly different length depending on low-coverage columns and tie-breaking settings).
 
 ## Running your own assembly
 #### Identify variants and perform variant calling on your reads
@@ -46,6 +46,10 @@ One way to start mapping out your anchors is by using `tools/suggest_unique_varc
 	```
 	snakemake -j 4 --use-conda contig_sequence/YOURLOCI_contig.fa
 	```
+
+Consensus calling is configured via `Consensus_method` in `config.yaml`:
+- `"majority"` (default, `scripts/call_consensus_sm.py`): pure-Python column-wise majority vote over `A/C/G/T` bases with a configurable minimum non-gap base fraction (`Consensus_min_base_fraction`, default `0.5`) and explicit tie-breaking (`Consensus_tie_break`: `"first"`, `"n"`, or `"drop"`), suited for low-coverage repeat-unit MSAs.
+- `"emboss"`: retains the original EMBOSS `cons` rule for comparison or fallback.
 
 ## Working with pipeline files
 #### Anchors and `_anchors.tsv` files
