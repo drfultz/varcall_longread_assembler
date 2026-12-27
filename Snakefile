@@ -43,18 +43,44 @@ rule kalign2:
     shell: 
         "kalign -gpo 60 -gpe 9 -tgpe 0 -bonus 0 {input} > {output[0]}"
 
-#EMBOSS cons makes a consensus of each MSA, followed by removal of 'N' nucleotides
-#Default cons settings followed by removal of N is most accurate and
-#is robust to low coverage
-rule cons_calls:
-    input:
-        "MSA_align/{contig}_seg_{seg_num}.aln"
-    output:
-        "consensus/{contig}_seg_{seg_num}_cons.fa"
-    conda:
-        "envs/cons.yaml"
-    shell:
-        """cons -name {wildcards.contig}_{wildcards.seg_num}_cons -sequence {input[0]} -filter | awk 'NR==1 {{print}} NR>1 {{gsub("[nN]",""); seq=seq $0}} END {{print seq}}' > {output[0]}"""
+# Consensus calling from each unit MSA.
+# Consensus_method supports:
+# - "majority" (default): pure Python stdlib column-wise majority vote via
+#   scripts/call_consensus_sm.py with configurable minimum non-gap base
+#   fraction (Consensus_min_base_fraction) and explicit tie-breaking
+#   (Consensus_tie_break), suitable for low-coverage repeat-unit MSAs.
+# - "emboss": legacy EMBOSS `cons` rule retained for comparison or fallback.
+CONSENSUS_METHOD = config.get("Consensus_method", "majority")
+if isinstance(CONSENSUS_METHOD, str):
+    CONSENSUS_METHOD = CONSENSUS_METHOD.strip().lower()
+
+if CONSENSUS_METHOD == "majority":
+    rule cons_calls:
+        input:
+            "MSA_align/{contig}_seg_{seg_num}.aln"
+        output:
+            "consensus/{contig}_seg_{seg_num}_cons.fa"
+        params:
+            min_base_fraction=config.get("Consensus_min_base_fraction", 0.5),
+            tie_break=config.get("Consensus_tie_break", "first")
+        script:
+            "scripts/call_consensus_sm.py"
+elif CONSENSUS_METHOD == "emboss":
+    rule cons_calls:
+        input:
+            "MSA_align/{contig}_seg_{seg_num}.aln"
+        output:
+            "consensus/{contig}_seg_{seg_num}_cons.fa"
+        conda:
+            "envs/cons.yaml"
+        shell:
+            """cons -name {wildcards.contig}_{wildcards.seg_num}_cons -sequence {input[0]} -filter | awk 'NR==1 {{print}} NR>1 {{gsub("[nN]",""); seq=seq $0}} END {{print seq}}' > {output[0]}"""
+else:
+    raise ValueError(
+        "Unsupported Consensus_method: {!r}. Expected 'majority' or 'emboss'.".format(
+            CONSENSUS_METHOD
+        )
+    )
 
 #Checkpoint function to reevaluate DAG for converging from multiple segments
 #back into a single consensus. Shared by both merge steps
